@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#1a2a3c" />
+  <title>The Keeper's Archipelago</title>
+  <script type="module" crossorigin src="/keeper-archipelago/assets/index-Bou1jTNV.js"></script>
+  <link rel="stylesheet" crossorigin href="/keeper-archipelago/assets/index-BvGYIjVk.css">
+</head>
+<body>
+  <!-- Loading / start screen -->
+  <div id="start-screen" class="screen active">
+    <div class="card">
+      <div class="logo">THE KEEPER'S<br>ARCHIPELAGO</div>
+      <div class="tagline">A coastal exploration &amp; restoration adventure</div>
+      <button id="start-btn" class="btn primary">Begin the Adventure</button>
+      <div class="hint">Landscape recommended &bull; Touch joystick to move &bull; Tap <b>Interact</b> to discover</div>
+    </div>
+  </div>
+
+  <!-- Rotate device overlay (portrait) -->
+  <div id="rotate-overlay" class="rotate-overlay">
+    <div class="rotate-card">
+      <div class="rotate-icon">&#x28e7;</div>
+      <div class="rotate-text">Please rotate your device<br>to landscape for the best experience</div>
+    </div>
+  </div>
+
+  <!-- Game canvas container -->
+  <div id="game-container"></div>
+
+  <!-- In-game UI -->
+  <div id="hud" class="hud" style="display:none;">
+    <div id="interact-prompt" class="prompt hidden">E / Interact</div>
+    <div id="journal-btn" class="hud-btn" title="Discovery Journal">Journal</div>
+    <div id="progress" class="progress">Discoveries: <span id="prog-num">0</span>/3</div>
+  </div>
+
+  <!-- Discovery / restoration popup -->
+  <div id="popup" class="popup hidden">
+    <div class="popup-card">
+      <h2 id="popup-title">Discovery</h2>
+      <p id="popup-body"></p>
+      <div id="popup-actions" class="popup-actions"></div>
+    </div>
+  </div>
+
+  <!-- Journal modal -->
+  <div id="journal" class="modal hidden">
+    <div class="journal-card">
+      <div class="journal-header">
+        <h2>Keeper's Journal</h2>
+        <button id="close-journal" class="icon-btn">&#x2715;</button>
+      </div>
+      <div class="journal-tabs">
+        <button class="tab active" data-tab="discoveries">Discoveries</button>
+        <button class="tab" data-tab="collection">Collection</button>
+        <button class="tab" data-tab="progress">Progress</button>
+      </div>
+      <div class="tab-panel active" id="panel-discoveries">
+        <h3>Discoveries</h3>
+        <div id="discoveries-list" class="entry-list"></div>
+      </div>
+      <div class="tab-panel hidden" id="panel-collection">
+        <h3>Museum Collection</h3>
+        <div id="collection-list" class="entry-list"></div>
+      </div>
+      <div class="tab-panel hidden" id="panel-progress">
+        <h3>Progress</h3>
+        <div class="progress-bar"><div id="progress-fill" class="progress-fill"></div></div>
+        <div id="progress-text">Restoring the lighthouse, one discovery at a time.</div>
+        <div class="save-note">Progress saved automatically in your browser.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Restoration mini-game overlay -->
+  <div id="restore-overlay" class="modal hidden">
+    <div class="restore-card">
+      <div class="restore-header">
+        <h2>Restore Telescope Lens</h2>
+        <button id="close-restore" class="icon-btn">&#x2715;</button>
+      </div>
+      <p class="restore-instr" id="restore-instr">Clean the lens: rub the dirty spots</p>
+      <div id="restore-canvas-wrap">
+        <canvas id="restore-canvas" width="320" height="240"></canvas>
+      </div>
+      <div id="restore-progress-wrap" class="restore-progress-wrap hidden">
+        <div class="progress-bar"><div id="restore-progress" class="progress-fill"></div></div>
+        <div id="restore-pct">0%</div>
+      </div>
+      <div id="restore-actions" class="restore-actions hidden">
+        <button id="restore-finish" class="btn primary">Finish Restoration</button>
+      </div>
+    </div>
+  </div>
+
+</body>
+</html>
