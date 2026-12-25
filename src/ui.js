@@ -15,9 +15,8 @@ export class UI {
     this.elTabs = document.querySelectorAll('#journal .tab');
     this.elPanels = document.querySelectorAll('#journal .tab-panel');
 
-    // softly dimmed start screen so the live sunlit island shows clearly behind it
-    this.elStart.style.background = 'linear-gradient(180deg, rgba(15,30,50,0.30), rgba(8,16,28,0.40))';
-    this.elStart.style.backdropFilter = 'blur(8px)';
+    // lightly tinted start screen so the live sunlit island shows clearly behind it
+    this.elStart.style.background = 'rgba(10,20,35,0.25)';
 
     this.bind();
     this.createTouchControls();
