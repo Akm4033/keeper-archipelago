@@ -1,6 +1,3 @@
-// ============================================================================
-// UI — journal, progress, loading/rotate prompt, mobile touch controls
-// ============================================================================
 export class UI {
   constructor({ player, interactions, onStart }) {
     this.player = player;
@@ -18,7 +15,9 @@ export class UI {
     this.elTabs = document.querySelectorAll('#journal .tab');
     this.elPanels = document.querySelectorAll('#journal .tab-panel');
 
-    this.touch = null; // {base, knob, vx, vy, active}
+    // soft-dim start screen so the live sunlit island shows behind it
+    this.elStart.style.background = 'linear-gradient(180deg, rgba(11,21,36,0.42), rgba(6,12,20,0.52))';
+    this.elStart.style.backdropFilter = 'blur(6px)';
 
     this.bind();
     this.createTouchControls();
@@ -34,10 +33,8 @@ export class UI {
       this.elHud.style.display = 'flex';
       if (this.onStart) this.onStart();
     });
-
     document.getElementById('journal-btn').addEventListener('click', () => this.openJournal());
     this.elCloseJournal.addEventListener('click', () => this.closeJournal());
-
     this.elTabs.forEach((tab) => {
       tab.addEventListener('click', () => {
         const name = tab.dataset.tab;
@@ -47,26 +44,17 @@ export class UI {
         if (name === 'collection' || name === 'discoveries') this.interactions.rebuildJournal();
       });
     });
-
-    // close journal when clicking backdrop
-    this.elJournal.addEventListener('click', (e) => {
-      if (e.target === this.elJournal) this.closeJournal();
-    });
+    this.elJournal.addEventListener('click', (e) => { if (e.target === this.elJournal) this.closeJournal(); });
   }
 
   openJournal() {
     this.elJournal.classList.remove('hidden');
     this.interactions.rebuildJournal();
     this.refreshProgressBar();
+    this.styleJournal();
   }
-
-  closeJournal() {
-    this.elJournal.classList.add('hidden');
-  }
-
+  closeJournal() { this.elJournal.classList.add('hidden'); }
   refreshProgressBar() {
-    const n = this.player ? null : 0;
-    // progress bar driven by interactions.state via rebuildJournal; just ensure fill text
     const fill = this.elProgFill;
     if (fill && this.interactions && this.interactions.state) {
       const total = 3;
@@ -74,86 +62,144 @@ export class UI {
       fill.style.width = Math.round((done / total) * 100) + '%';
     }
   }
-
   setProgress(n) {
     if (this.elProgNum) this.elProgNum.textContent = n;
     this.refreshProgressBar();
   }
-
-  // ---- rotate-device prompt ----
   onRotate() {
-    const landscape = window.innerWidth >= window.innerHeight;
-    if (landscape) {
-      this.elRotate.style.display = 'none';
-    } else {
-      this.elRotate.style.display = 'flex';
-    }
-    // ensure renderer size handled by main
+    this.elRotate.style.display = (window.innerWidth >= window.innerHeight) ? 'none' : 'flex';
     if (this.onResize) this.onResize();
   }
 
-  // ---- mobile touch controls ----
   createTouchControls() {
     const container = document.createElement('div');
     container.className = 'touch-controls';
-    container.style.position = 'absolute';
-    container.style.bottom = '22px'; container.style.left = '0';
-    container.style.right = '0'; container.style.display = 'flex';
-    container.style.justifyContent = 'space-between';
-    container.style.padding = '0 24px';
-    container.style.pointerEvents = 'none';
+    container.style.cssText = 'position:absolute;bottom:22px;left:0;right:0;display:flex;justify-content:space-between;padding:0 24px;pointer-events:none;z-index:45;';
     document.getElementById('game-container').appendChild(container);
 
-    // joystick
+    // ---- joystick (left) ----
     const wrap = document.createElement('div');
     wrap.className = 'joystick';
-    wrap.style.position = 'relative';
+    wrap.style.cssText = 'position:relative;width:120px;height:120px;touch-action:none;';
     const base = document.createElement('div');
     base.className = 'joystick-base';
+    base.style.cssText = 'position:absolute;inset:0;background:rgba(255,255,255,0.10);border-radius:50%;border:1px solid rgba(255,255,255,0.20);backdrop-filter:blur(4px);';
     const knob = document.createElement('div');
     knob.className = 'joystick-knob';
+    knob.style.cssText = 'position:absolute;width:52px;height:52px;left:34px;top:34px;background:rgba(255,255,255,0.55);border-radius:50%;border:2px solid rgba(255,255,255,0.8);backdrop-filter:blur(4px);transform:translate(-50%,-50%);user-select:none;';
     wrap.appendChild(base); wrap.appendChild(knob);
     container.appendChild(wrap);
 
-    // interact button
+    // ---- interact button (right) ----
     const btn = document.createElement('div');
     btn.className = 'interact-btn';
-    btn.innerHTML = '<span style="font-size:26px;">&#x270d;</span><div class="label">Interact</div>';
+    btn.style.cssText = 'width:110px;height:110px;background:linear-gradient(135deg,#d9b36a,#c49a4f);border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#101820;font-weight:900;font-size:14px;letter-spacing:0.5px;border:3px solid rgba(255,255,255,0.3);box-shadow:0 6px 20px rgba(217,179,106,0.5);user-select:none;pointer-events:auto;touch-action:none;';
+    btn.innerHTML = '<span style="font-size:26px;">&#x270d;</span><div class="label" style="font-size:11px;font-weight:700;text-transform:uppercase;opacity:0.9;">Interact</div>';
     container.appendChild(btn);
 
-    const baseR = 56; // move radius inside base
-    const knobR = 26;
-    let active = false;
-    let vx = 0, vy = 0;
+    const baseR = 56, knobR = 26, deadzone = 0.10;
+    let active = false, vx = 0, vy = 0, pointerId = null;
+    let targetVx = 0, targetVy = 0;
 
     const getXY = (e) => {
       const t = e.touches ? e.touches[0] : e;
       const r = base.getBoundingClientRect();
-      const cx = r.left + r.width / 2;
-      const cy = r.top + r.height / 2;
-      let dx = t.clientX - cx;
-      let dy = t.clientY - cy;
-      const d = Math.sqrt(dx * dx + dy * dy);
-      const m = Math.min(d, baseR);
-      if (d > 0) { dx = (dx / d) * m; dy = (dy / d) * m; }
+      const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      let dx = t.clientX - cx, dy = t.clientY - cy;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      const m = Math.min(dist, baseR);
+      if (dist > 0) { dx = (dx / dist) * m; dy = (dy / dist) * m; }
       knob.style.transform = `translate(${dx - knobR}px, ${dy - knobR}px) translate(-50%,-50%)`;
-      return { vx: dx / baseR, vy: -(dy / baseR) }; // screen up => +1
+      return { vx: dx / baseR, vy: -(dy / baseR) };
     };
 
-    const start = (e) => { active = true; e.preventDefault(); const v = getXY(e); vx = v.vx; vy = v.vy; this.player.setJoystick(vx, vy); };
-    const move = (e) => { if (!active) return; e.preventDefault(); const v = getXY(e); vx = v.vx; vy = v.vy; this.player.setJoystick(vx, vy); };
-    const end = () => { active = false; vx = 0; vy = 0; knob.style.transform = `translate(-50%,-50%)`; this.player.setJoystick(0, 0); };
-
+    const start = (e) => {
+      if (active) return;
+      active = true;
+      pointerId = e.pointerId;
+      base.setPointerCapture(pointerId);
+      e.preventDefault();
+      const v = getXY(e);
+      vx = v.vx; vy = v.vy; targetVx = v.vx; targetVy = v.vy;
+      this.player.setJoystick(vx, vy);
+    };
+    const move = (e) => {
+      if (!active || e.pointerId !== pointerId) return;
+      e.preventDefault();
+      const v = getXY(e);
+      targetVx = v.vx; targetVy = v.vy;
+    };
+    const end = (e) => {
+      if (active && e.pointerId === pointerId) {
+        active = false; pointerId = null;
+        try { base.releasePointerCapture(pointerId); } catch (_) {}
+        vx = 0; vy = 0; targetVx = 0; targetVy = 0;
+        knob.style.transform = 'translate(-50%,-50%)';
+        this.player.setJoystick(0, 0);
+      }
+    };
     base.addEventListener('pointerdown', start, { passive: false });
     base.addEventListener('pointermove', move, { passive: false });
     base.addEventListener('pointerup', end);
-    base.addEventListener('pointerleave', end);
+    base.addEventListener('pointercancel', end);
     window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+
+    // smooth deadzone + reset drift
+    const tick = () => {
+      if (active) { vx = targetVx; vy = targetVy; }
+      else {
+        vx += (targetVx - vx) * 0.22; vy += (targetVy - vy) * 0.22;
+        if (Math.abs(vx) < 0.02 && Math.abs(vy) < 0.02) { vx = 0; vy = 0; }
+        const len = Math.sqrt(vx * vx + vy * vy);
+        if (len > 0 && len < deadzone) { vx = 0; vy = 0; }
+        if (vx !== 0 || vy !== 0) this.player.setJoystick(vx, vy);
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+
+    // ---- right-half camera look ----
+    let lookActive = false, lookId = null, lastX = 0, lastY = 0;
+    const lookStart = (e) => {
+      if (lookActive || e.clientX < window.innerWidth * 0.5) return;
+      lookActive = true; lookId = e.pointerId;
+      lastX = e.clientX; lastY = e.clientY;
+      try { e.target.setPointerCapture(lookId); } catch (_) {}
+      e.preventDefault();
+    };
+    const lookMove = (e) => {
+      if (!lookActive || e.pointerId !== lookId) return;
+      const dx = e.clientX - lastX, dy = e.clientY - lastY;
+      lastX = e.clientX; lastY = e.clientY;
+      this.player.addCameraLook(dx, dy);
+      e.preventDefault();
+    };
+    const lookEnd = (e) => {
+      if (lookActive && e.pointerId === lookId) { lookActive = false; lookId = null; try { e.target.releasePointerCapture(lookId); } catch (_) {} }
+    };
+    document.getElementById('game-container').addEventListener('pointerdown', lookStart, { passive: false });
+    document.getElementById('game-container').addEventListener('pointermove', lookMove, { passive: false });
+    document.getElementById('game-container').addEventListener('pointerup', lookEnd);
+    document.getElementById('game-container').addEventListener('pointercancel', lookEnd);
 
     btn.addEventListener('pointerdown', (e) => { e.preventDefault(); btn.style.transform = 'scale(0.92)'; });
     btn.addEventListener('pointerup', (e) => { e.preventDefault(); btn.style.transform = ''; if (this.interactions) this.interactions.onInteractButton(); });
+    btn.addEventListener('pointercancel', () => { btn.style.transform = ''; });
     btn.addEventListener('pointerleave', () => { btn.style.transform = ''; });
 
-    this.touch = { base, knob, vx: () => vx, vy: () => vy };
+    this.touch = { base, knob };
+  }
+
+  // ---- compact journal styling for landscape ----
+  styleJournal() {
+    const card = document.querySelector('.journal-card');
+    if (card) {
+      card.style.cssText = 'max-width:560px;max-height:82vh;overflow:hidden;display:flex;flex-direction:column;';
+      const panels = document.querySelectorAll('.journal-card .tab-panel');
+      panels.forEach(p => { p.style.overflowY = 'auto'; p.style.maxHeight = '52vh'; });
+      const entries = document.querySelectorAll('.journal-entry');
+      entries.forEach(e => { e.style.padding = '10px 12px'; e.style.fontSize = '13px'; });
+    }
   }
 }
